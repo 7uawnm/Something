@@ -1,0 +1,173 @@
+<h2 class="sr-only">A rotatable 3D diagram of a 9-dimension framework. Outer tetrahedron vertices: 1 环境教育倾向, 2 行为改变理论, 8 生态中心主义, 9 多元平等包容. Inner tetrahedron vertices: 3 指向重要议题, 4 恰当创造活动, 5 便于理解操作, 6 架构编排清楚. Center point: 7 有根据有逻辑, connected to each inner vertex. Drag to rotate.</h2>
+<style>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}#tetra-hint{position:absolute;top:12px;left:12px;font-size:12px;color:var(--color-text-tertiary);font-family:var(--font-sans);pointer-events:none;transition:opacity 0.6s}</style>
+<div id="tetra-wrap" style="position:relative;width:100%;height:620px;">
+  <div id="tetra-container" style="position:absolute;inset:0;"></div>
+  <div id="tetra-hint">drag to rotate</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  const container = document.getElementById('tetra-container');
+  const hint = document.getElementById('tetra-hint');
+  let W = container.clientWidth;
+  let H = container.clientHeight;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, W/H, 0.1, 100);
+  camera.position.set(10, 7, 14);
+  camera.lookAt(0, 0, 0);
+
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  container.appendChild(renderer.domElement);
+
+  const rotGroup = new THREE.Group();
+  scene.add(rotGroup);
+
+  const tetra = [
+    new THREE.Vector3( 1,  1,  1),
+    new THREE.Vector3( 1, -1, -1),
+    new THREE.Vector3(-1,  1, -1),
+    new THREE.Vector3(-1, -1,  1)
+  ];
+  const largeV = tetra.map(v => v.clone().multiplyScalar(3.0));
+  const smallV = tetra.map(v => v.clone().multiplyScalar(1.0));
+
+  const edges = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+  const COLOR_OUTER  = 0x888780;
+  const COLOR_INNER  = 0x1D9E75;
+  const COLOR_CENTER = 0xD85A30;
+
+  function addEdges(verts, color){
+    const pos = [];
+    edges.forEach(([a,b]) => {
+      pos.push(verts[a].x, verts[a].y, verts[a].z);
+      pos.push(verts[b].x, verts[b].y, verts[b].z);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    rotGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: color})));
+  }
+  addEdges(largeV, COLOR_OUTER);
+  addEdges(smallV, COLOR_INNER);
+
+  function addSphere(p, color, r){
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(r, 20, 20),
+      new THREE.MeshBasicMaterial({color: color})
+    );
+    m.position.copy(p);
+    rotGroup.add(m);
+  }
+  largeV.forEach(v => addSphere(v, COLOR_OUTER, 0.13));
+  smallV.forEach(v => addSphere(v, COLOR_INNER, 0.10));
+  addSphere(new THREE.Vector3(0,0,0), COLOR_CENTER, 0.15);
+
+  const centerPos = [];
+  smallV.forEach(v => {
+    centerPos.push(0,0,0);
+    centerPos.push(v.x, v.y, v.z);
+  });
+  const cg = new THREE.BufferGeometry();
+  cg.setAttribute('position', new THREE.Float32BufferAttribute(centerPos, 3));
+  rotGroup.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({color: COLOR_CENTER})));
+
+  function makeLabel(text, hex){
+    const fontSize = 56;
+    const fontFamily = 'bold ' + fontSize + 'px "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Heiti SC",sans-serif';
+    const meas = document.createElement('canvas').getContext('2d');
+    meas.font = fontFamily;
+    const w = Math.ceil(meas.measureText(text).width) + 32;
+    const h = 104;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.font = fontFamily;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = 'rgba(255,255,255,0.96)';
+    ctx.strokeText(text, w/2, h/2);
+    ctx.fillStyle = hex;
+    ctx.fillText(text, w/2, h/2);
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, transparent: true, depthTest: false}));
+    s.renderOrder = 10;
+    const sh = 0.48;
+    s.scale.set(sh * w / h, sh, 1);
+    return s;
+  }
+
+  const outerLabels = [
+    '① 环境教育倾向',
+    '② 行为改变理论',
+    '⑧ 生态中心主义',
+    '⑨ 多元平等包容'
+  ];
+  const innerLabels = [
+    '③ 指向重要议题',
+    '④ 恰当创造活动',
+    '⑤ 便于理解操作',
+    '⑥ 架构编排清楚'
+  ];
+
+  outerLabels.forEach((t, i) => {
+    const s = makeLabel(t, '#5F5E5A');
+    const off = largeV[i].clone().normalize().multiplyScalar(0.85);
+    s.position.copy(largeV[i]).add(off);
+    rotGroup.add(s);
+  });
+  innerLabels.forEach((t, i) => {
+    const s = makeLabel(t, '#0F6E56');
+    const off = smallV[i].clone().normalize().multiplyScalar(0.75);
+    s.position.copy(smallV[i]).add(off);
+    rotGroup.add(s);
+  });
+  const cLabel = makeLabel('⑦ 有根据有逻辑', '#993C1D');
+  cLabel.position.set(0.55, 0.5, 0.1);
+  rotGroup.add(cLabel);
+
+  let dragging = false;
+  let pX = 0, pY = 0;
+  let userTouched = false;
+
+  function onDown(x, y){ dragging = true; pX = x; pY = y; userTouched = true; hint.style.opacity = '0'; }
+  function onMove(x, y){
+    if (!dragging) return;
+    rotGroup.rotation.y += (x - pX) * 0.008;
+    rotGroup.rotation.x += (y - pY) * 0.008;
+    pX = x; pY = y;
+  }
+  function onUp(){ dragging = false; }
+
+  const el = renderer.domElement;
+  el.style.cursor = 'grab';
+  el.addEventListener('mousedown', e => { el.style.cursor = 'grabbing'; onDown(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+  window.addEventListener('mouseup', () => { el.style.cursor = 'grab'; onUp(); });
+  el.addEventListener('touchstart', e => { if (e.touches.length === 1){ onDown(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); } }, {passive: false});
+  el.addEventListener('touchmove', e => { if (e.touches.length === 1){ onMove(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); } }, {passive: false});
+  el.addEventListener('touchend', onUp);
+
+  function animate(){
+    requestAnimationFrame(animate);
+    if (!userTouched){
+      rotGroup.rotation.y += 0.003;
+      rotGroup.rotation.x = Math.sin(Date.now() * 0.00025) * 0.18;
+    }
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    W = container.clientWidth;
+    H = container.clientHeight;
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+    renderer.setSize(W, H);
+  });
+})();
+</script>
